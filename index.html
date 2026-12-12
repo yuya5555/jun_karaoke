@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>曲の終了時間メモ</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>曲の終了時間メモ</h1>
+      <label class="file">
+        Excel：
+        <select id="source" aria-label="使う Excel ファイル"></select>
+      </label>
+      <label class="button">
+        別の Excel を取り込む
+        <input id="upload" type="file" accept=".xlsx" hidden />
+      </label>
+      <span id="total" class="muted"></span>
+      <span id="saved" class="muted" aria-live="polite"></span>
+      <button id="export" class="primary" title="終了時間を書き込んだ Excel を、このアプリのフォルダに作ります（元のファイルはそのまま）">Excel に書き出す</button>
+    </header>
+    <div id="message" hidden></div>
+    <main>
+      <section id="left">
+        <div id="videoTitle"></div>
+        <div id="playerBox">
+          <div id="ytHost"><div id="yt"></div></div>
+          <video id="local" controls hidden></video>
+          <div id="noPlayer" hidden></div>
+        </div>
+        <div id="sourceRow">
+          <select id="videoFile" aria-label="再生する手元の動画ファイル" title="この配信に使う手元の動画ファイル（videos フォルダの中から）"></select>
+          <button id="openFolder" class="small" title="動画ファイルを入れる videos フォルダを開きます">videos フォルダを開く</button>
+          <label class="button small" title="videos フォルダに入れずに、ほかの場所のファイルを今だけ使う">
+            ほかの場所から選ぶ
+            <input id="localFile" type="file" accept="video/*,audio/*" hidden />
+          </label>
+          <a id="openOutside" target="_blank" rel="noopener noreferrer">別のタブで開く</a>
+          <span id="playerNote" class="muted"></span>
+        </div>
+        <div id="clock">
+          <span id="now">0:00:00</span>
+          <span id="nowSong" class="muted"></span>
+        </div>
+        <div id="controls">
+          <button data-seek="-30" title="30 秒戻る（J）">−30秒</button>
+          <button data-seek="-5" title="5 秒戻る（←）">−5秒</button>
+          <button data-seek="-1" title="1 秒戻る（Shift＋←）">−1秒</button>
+          <button data-seek="-0.1" title="0.1 秒戻る（,）">−0.1</button>
+          <button id="playPause" title="再生 / 一時停止（スペース）">▶ / ❚❚</button>
+          <button data-seek="0.1" title="0.1 秒進む（.）">＋0.1</button>
+          <button data-seek="1" title="1 秒進む（Shift＋→）">＋1秒</button>
+          <button data-seek="5" title="5 秒進む（→）">＋5秒</button>
+          <button data-seek="30" title="30 秒進む（L）">＋30秒</button>
+          <select id="rate" aria-label="再生の速さ" title="再生の速さ">
+            <option value="0.25">0.25 倍</option>
+            <option value="0.5">0.5 倍</option>
+            <option value="0.75">0.75 倍</option>
+            <option value="1" selected>1 倍</option>
+            <option value="1.25">1.25 倍</option>
+            <option value="1.5">1.5 倍</option>
+            <option value="2">2 倍</option>
+          </select>
+        </div>
+        <div id="actions">
+          <button id="markStart" class="big" title="今の時間を、選んでいる曲の開始時間にする（S）">ここで始まり（S）</button>
+          <button id="mark" class="primary big" title="今の時間を、選んでいる曲の終了時間にする（Enter）">ここで終わり（Enter）</button>
+          <button id="nearNext" title="次の曲が始まる 20 秒前へ（N）。曲の終わりはたいていこの近く">次の曲の 20 秒前へ（N）</button>
+        </div>
+        <div id="tune" aria-label="記録した時間の微調整">
+          <div class="tuneRow">
+          <span class="tuneLabel">開始</span>
+          <button data-nudge="start" data-d="-1" title="開始時間を 1 秒早く（[）">−1秒</button>
+          <button data-nudge="start" data-d="-0.1" title="開始時間を 0.1 秒早く（Shift＋[）">−0.1</button>
+          <span id="tuneStart" class="tuneTime">—</span>
+          <button data-nudge="start" data-d="0.1" title="開始時間を 0.1 秒遅く（Shift＋]）">＋0.1</button>
+          <button data-nudge="start" data-d="1" title="開始時間を 1 秒遅く（]）">＋1秒</button>
+          <button id="checkStart" title="開始時間から再生して確かめる（Shift＋R）">▶ 確かめる</button>
+          </div>
+          <div class="tuneRow">
+          <span class="tuneLabel">終了</span>
+          <button data-nudge="end" data-d="-1" title="終了時間を 1 秒早く（−）">−1秒</button>
+          <button data-nudge="end" data-d="-0.1" title="終了時間を 0.1 秒早く（9）">−0.1</button>
+          <span id="tuneEnd" class="tuneTime">—</span>
+          <button data-nudge="end" data-d="0.1" title="終了時間を 0.1 秒遅く（0）">＋0.1</button>
+          <button data-nudge="end" data-d="1" title="終了時間を 1 秒遅く（＋）">＋1秒</button>
+          <button id="checkEnd" title="終了時間の 3 秒前から再生して、終了時間で止める（R）">▶ 確かめる</button>
+          </div>
+        </div>
+        <label class="check"><input id="tuneReplay" type="checkbox" checked /> ±で直したら、すぐ再生して確かめる</label>
+        <label class="check"><input id="autoNext" type="checkbox" checked /> 終了時間を記録したら、次の曲の始まりへ進む</label>
+        <details id="keys">
+          <summary>キーボードの操作</summary>
+          <ul>
+            <li><b>S</b>：今の時間を開始時間にする（歌い始めで）</li>
+            <li><b>Enter</b>：今の時間を終了時間にする（歌い終わりで）。次の曲の始まりの 3 秒前へ進みます</li>
+            <li><b>スペース</b>：再生 / 一時停止</li>
+            <li><b>← →</b>：5 秒戻る / 進む（<b>Shift</b> を押しながらで 1 秒、<b>J / L</b> で 30 秒）</li>
+            <li><b>, / .</b>（または <b>Alt / option ＋ ← →</b>）：0.1 秒戻る / 進む</li>
+            <li><b>↑ ↓</b>：前 / 次の曲を選んで、その始まりへ</li>
+            <li><b>N</b>：次の曲が始まる 20 秒前へ</li>
+            <li><b>R</b>：終了時間の 3 秒前から再生して、終了時間で止める　<b>Shift＋R</b>：開始時間から再生</li>
+            <li><b>[ / ]</b>：開始時間を 1 秒早く / 遅く（<b>Shift</b> を押しながらで 0.1 秒）</li>
+            <li><b>− / ＋</b>：終了時間を 1 秒早く / 遅く　<b>9 / 0</b>：0.1 秒早く / 遅く</li>
+            <li>一覧の時間の欄では <b>↑ ↓</b> やマウスのホイールで 1 秒ずつ（<b>Shift＋↑ ↓</b> で 0.1 秒）変えられます。「4:27.3」のように 0.1 秒まで入力もできます</li>
+            <li><b>Delete</b>：記録を消す　<b>Ctrl / ⌘ + Z</b>：1 つ前に戻す</li>
+          </ul>
+        </details>
+      </section>
+      <section id="right">
+        <div id="videoListBox">
+          <select id="videoList" aria-label="動画を選ぶ"></select>
+        </div>
+        <div id="songsBox">
+          <table id="songs">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>開始時間</th>
+                <th>曲名</th>
+                <th>終了時間</th>
+                <th>長さ</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

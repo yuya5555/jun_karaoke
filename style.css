@@ -1,0 +1,306 @@
+:root {
+  --bg: #16181d;
+  --panel: #1f2229;
+  --line: #333844;
+  --text: #e8eaef;
+  --muted: #9aa1ad;
+  --accent: #3b82f6;
+  --done: #1f3a2b;
+  --warn: #f59e0b;
+  --bad: #ef4444;
+  --sel: #263a5e;
+  --db: #3fbf7f;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+h1 {
+  font-size: 16px;
+  margin: 0 8px 0 0;
+}
+.muted {
+  color: var(--muted);
+}
+button,
+.button,
+select,
+input[type="text"] {
+  font: inherit;
+  color: var(--text);
+  background: #2b2f39;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+button,
+.button {
+  cursor: pointer;
+}
+button:hover,
+.button:hover {
+  background: #353a46;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.primary:hover {
+  background: #2f6fd8;
+}
+.big {
+  font-size: 17px;
+  padding: 10px 22px;
+  font-weight: bold;
+}
+.small {
+  font-size: 12px;
+  padding: 2px 8px;
+}
+#export {
+  margin-left: auto;
+}
+#message {
+  padding: 8px 14px;
+  background: #3b2a12;
+  border-bottom: 1px solid var(--warn);
+  white-space: pre-wrap;
+}
+#message.ok {
+  background: #14301f;
+  border-color: var(--db);
+}
+#message.error {
+  background: #3a1616;
+  border-color: var(--bad);
+}
+main {
+  display: flex;
+  height: calc(100% - 52px);
+  min-height: 0;
+}
+#left {
+  flex: 1 1 58%;
+  min-width: 0;
+  padding: 12px 14px;
+  overflow: auto;
+}
+#right {
+  flex: 1 1 42%;
+  min-width: 340px;
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#videoTitle {
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+#playerBox {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 6px;
+  overflow: hidden;
+}
+/* hidden を付けたものは必ず隠す（下の display 指定より優先） */
+[hidden] {
+  display: none !important;
+}
+#ytHost,
+#ytHost iframe,
+#local {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+#noPlayer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+#sourceRow,
+#controls,
+#actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+#openOutside {
+  color: #8ab4ff;
+}
+#clock {
+  margin-top: 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+#now {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  font-weight: bold;
+}
+.check {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+}
+#keys {
+  margin-top: 12px;
+  color: var(--muted);
+}
+#keys ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+#videoListBox {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+#videoList {
+  width: 100%;
+}
+#songsBox {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  text-align: left;
+  font-weight: normal;
+  color: var(--muted);
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  z-index: 1;
+}
+td {
+  padding: 3px 6px;
+  border-bottom: 1px solid #262a33;
+  vertical-align: middle;
+}
+td.num,
+td.time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+td.num {
+  color: var(--muted);
+}
+tr {
+  cursor: pointer;
+}
+tr.done {
+  background: var(--done);
+}
+tr.selected {
+  background: var(--sel);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+tr.marker td.title {
+  color: var(--muted);
+}
+.db {
+  color: var(--db);
+  font-size: 11px;
+  margin-left: 4px;
+}
+td.start input,
+td.end input {
+  width: 92px;
+  padding: 2px 6px;
+  font-variant-numeric: tabular-nums;
+}
+td.start input::placeholder {
+  color: #c9ced8;
+  opacity: 0.55;
+}
+td.start input.recorded {
+  border-color: #6aa0ff;
+}
+td.end input.bad {
+  border-color: var(--bad);
+}
+td.end input.warn {
+  border-color: var(--warn);
+}
+.note {
+  display: block;
+  font-size: 11px;
+}
+.note.bad {
+  color: var(--bad);
+}
+.note.warn {
+  color: var(--warn);
+}
+#videoFile {
+  font-size: 12px;
+  padding: 2px 6px;
+  max-width: 340px;
+}
+#tune {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tuneRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tuneLabel {
+  width: 32px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.tuneTime {
+  font-variant-numeric: tabular-nums;
+  min-width: 84px;
+  text-align: center;
+  font-weight: bold;
+}

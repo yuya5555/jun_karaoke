@@ -1,0 +1,11 @@
+# 記録・Excel・動画（自分のデータ）は GitHub に上げない
+progress.json
+progress.json.*
+*.xlsx
+.upload.tmp
+videos/
+__pycache__/
+.DS_Store
+
+# テスト用の Excel は上げる
+!tests/fixtures/*.xlsx
