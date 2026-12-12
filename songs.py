@@ -356,6 +356,38 @@ def _date_forms(date: str) -> list[str]:
     return [f"{y}{mo}{d}", f"{y}-{mo}-{d}", f"{y}_{mo}_{d}", f"{y}.{mo}.{d}", f"{y}年{int(mo)}月{int(d)}日"]
 
 
+_V_DATE = re.compile(r"^(\d{4})\D(\d{1,2})\D(\d{1,2})(?:\s*[-~〜]\s*(\d{1,2}))?")
+_V_PART = re.compile(r"[（(]\s*(\d+)\s*/\s*(\d+)\s*[）)]")
+_F_DATE = re.compile(r"(?<!\d)(\d{4})[-_.年/]?(\d{1,2})[-_.月/]?(\d{1,2})(?:日)?(?:\s*[-~〜]\s*(\d{1,2}))?")
+
+
+def _files_for_date(date: str, files: list[str]) -> list[str]:
+    """配信日（'2022/08/16-17'・'2018/07/14（1/5）' など）に合うファイル。
+    ファイル名の日付は 2022_08_16-17・20220816 など。分割した配信は「1_5」のような番号も合わせる。
+    名前が途中で切れて日が 1 けたになっているもの（2018_07_1）も、その日の候補にする"""
+    m = _V_DATE.match(date or "")
+    if not m:
+        return []
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    part = _V_PART.search(date)
+    exact, loose = [], []
+    for f in files:
+        name = os.path.basename(f)
+        fm = _F_DATE.search(name)
+        if not fm or int(fm.group(1)) != y or int(fm.group(2)) != mo:
+            continue
+        if part:
+            n, t = part.groups()
+            if not re.search(rf"(?<!\d){n}\s*[_/／of ]+\s*{t}(?!\d)", name[fm.end():]):
+                continue
+        fd = fm.group(3)
+        if int(fd) == d:
+            exact.append(f)
+        elif str(d).startswith(fd) and len(fd) < len(str(d)):
+            loose.append(f)
+    return exact or loose
+
+
 def match_video_files(videos: list[dict], files: list[str], manual: dict | None = None) -> dict[str, str]:
     """
     動画（Excel の「使う動画」）ごとに、手元の動画ファイルを決める。{動画の key: ファイル名}
@@ -383,15 +415,11 @@ def match_video_files(videos: list[dict], files: list[str], manual: dict | None 
         if hits:
             out[key] = sorted(hits)[0]
             used.add(out[key])
-    by_date: dict[str, list[dict]] = {}
     for v in videos:
-        by_date.setdefault(v.get("date") or "", []).append(v)
-    for date, vs in by_date.items():
-        forms = _date_forms(date)
-        if len(vs) != 1 or vs[0]["key"] in out or vs[0]["key"] in manual or not forms:
+        if v["key"] in out or v["key"] in manual:
             continue
-        hits = [f for f in files if f not in used and any(x in os.path.basename(f) for x in forms)]
-        if len(hits) == 1:
-            out[vs[0]["key"]] = hits[0]
+        hits = _files_for_date(v.get("date") or "", [f for f in files if f not in used])
+        if len(hits) == 1 and sum(1 for w in videos if w["key"] not in out and _files_for_date(w.get("date") or "", hits)) == 1:
+            out[v["key"]] = hits[0]
             used.add(hits[0])
     return out
