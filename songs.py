@@ -357,7 +357,7 @@ def _date_forms(date: str) -> list[str]:
 
 
 _V_DATE = re.compile(r"^(\d{4})\D(\d{1,2})\D(\d{1,2})(?:\s*[-~〜]\s*(\d{1,2}))?")
-_V_PART = re.compile(r"[（(]\s*(\d+)\s*/\s*(\d+)\s*[）)]")
+_V_PART = re.compile(r"[（(]\s*(\d+)\s*[/_／]\s*(\d+)\s*[）)]")
 _F_DATE = re.compile(r"(?<!\d)(\d{4})[-_.年/]?(\d{1,2})[-_.月/]?(\d{1,2})(?:日)?(?:\s*[-~〜]\s*(\d{1,2}))?")
 
 
