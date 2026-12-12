@@ -17,9 +17,11 @@
         別の Excel を取り込む
         <input id="upload" type="file" accept=".xlsx" hidden />
       </label>
+      <button id="openImport" class="small" title="取り込んだ Excel が入っているフォルダを開きます">取り込んだExcel</button>
+      <button id="openExport" class="small" title="書き出した Excel が入っているフォルダを開きます">書き出したExcel</button>
       <span id="total" class="muted"></span>
       <span id="saved" class="muted" aria-live="polite"></span>
-      <button id="export" class="primary" title="終了時間を書き込んだ Excel を、このアプリのフォルダに作ります（元のファイルはそのまま）">Excel に書き出す</button>
+      <button id="export" class="primary" title="終了時間を書き込んだ Excel を、「書き出したExcel」フォルダに作ります（元のファイルはそのまま）">Excel に書き出す</button>
     </header>
     <div id="message" hidden></div>
     <main>

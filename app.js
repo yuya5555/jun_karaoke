@@ -111,7 +111,7 @@ function applyState(st) {
   app.videoFiles = st.videoFiles || [];
   app.localVideos = st.localVideos || {};
   if (st.error) showMessage(st.error, 'error');
-  else if (!st.source) showMessage('このアプリのフォルダに Excel ファイル（.xlsx）がありません。上の「別の Excel を取り込む」から選んでください。');
+  else if (!st.source) showMessage('「取り込んだExcel」フォルダに Excel ファイル（.xlsx）がありません。上の「別の Excel を取り込む」から選んでください。');
   else if (!st.hasEndColumn) showMessage('この Excel の「全曲タイムテーブル」シートに「終了時間」の列がありません。記録はできますが、Excel に書き出すには「終了時間」という見出しの列が必要です。');
   else if (st.synced) showMessage(`Excel で直されていた ${st.synced} 曲の時間を取り込みました（アプリの古い記録より Excel を優先しました）。`, 'ok');
   else showMessage(null);
@@ -399,11 +399,20 @@ function checkOf(list, i) {
 function renderSources() {
   const sel = $('source');
   sel.innerHTML = '';
-  for (const f of app.files) {
-    const o = document.createElement('option');
-    o.value = f;
-    o.textContent = f;
-    sel.appendChild(o);
+  // フォルダごとにまとめて表示する（取り込んだもの → 書き出したもの → その他）
+  const groups = [['取り込んだExcel/', '取り込んだExcel'], ['書き出したExcel/', '書き出したExcel'], ['', 'その他']];
+  for (const [prefix, label] of groups) {
+    const list = app.files.filter((f) => (prefix ? f.startsWith(prefix) : !groups.some(([p]) => p && f.startsWith(p))));
+    if (!list.length) continue;
+    const g = document.createElement('optgroup');
+    g.label = label;
+    for (const f of list) {
+      const o = document.createElement('option');
+      o.value = f;
+      o.textContent = f.slice(prefix.length);
+      g.appendChild(o);
+    }
+    sel.appendChild(g);
   }
   sel.value = app.source || '';
   sel.disabled = app.files.length === 0;
@@ -874,9 +883,20 @@ $('videoFile').addEventListener('change', async (e) => {
   }
 });
 
+for (const [id, which, label] of [['openImport', 'import', '取り込んだExcel'], ['openExport', 'export', '書き出したExcel']]) {
+  onClick(id, async () => {
+    try {
+      await api('/api/openfolder', { which });
+      showMessage(`「${label}」フォルダを開きました。`, 'ok');
+    } catch (err) {
+      showMessage(String(err.message || err), 'error');
+    }
+  });
+}
+
 onClick('openFolder', async () => {
   try {
-    await api('/api/openfolder', {});
+    await api('/api/openfolder', { which: 'videos' });
     showMessage('videos フォルダを開きました。動画ファイルを入れたら、この画面に戻ってください（自動で読み込みます）。', 'ok');
   } catch (err) {
     showMessage(String(err.message || err), 'error');

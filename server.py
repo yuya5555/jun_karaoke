@@ -6,7 +6,8 @@
 
 - 起動するとまず git pull で最新版を取り込み、更新があれば新しい版で起動し直す（オフライン・失敗時は今の版のまま）。
 - 記録（曲の開始時間・終了時間）はこのフォルダの progress.json に自動で保存する。
-- Excel（.xlsx）はこのフォルダに置く（画面から選んで取り込むこともできる）。書き出しは「元の名前_終了時間入り.xlsx」。
+- Excel（.xlsx）は「取り込んだExcel」フォルダに置く（このフォルダに置いても起動時に移す。画面から取り込むこともできる）。
+  書き出しは「書き出したExcel」フォルダに「元の名前_終了時間入り.xlsx」。同じ名前で取り込み直した前のものは「取り込んだExcel/前のもの」へ。
 - 動画ファイルは videos フォルダに入れると、Excel の動画に自動で結びつけて画面で再生できる（どの動画か画面で選び直すこともできる）。
 - 127.0.0.1（この PC の中）からだけ使える。
 """
@@ -33,6 +34,12 @@ PORT = 8768
 EXPORT_SUFFIX = "_終了時間入り"
 MAX_UPLOAD = 50 * 1024 * 1024
 VIDEO_DIR = os.path.join(APP_DIR, "videos")
+IMPORT_SUB = "取り込んだExcel"
+EXPORT_SUB = "書き出したExcel"
+OLD_SUB = "前のもの"
+IMPORT_DIR = os.path.join(APP_DIR, IMPORT_SUB)
+EXPORT_DIR = os.path.join(APP_DIR, EXPORT_SUB)
+OLD_DIR = os.path.join(IMPORT_DIR, OLD_SUB)
 
 
 # ------------------------------------------------------------------ 起動時の更新（git pull）
@@ -121,9 +128,62 @@ progress = load_progress()
 cache: dict[str, tuple[float, dict]] = {}
 
 
+def is_xlsx(n: str) -> bool:
+    return n.lower().endswith(".xlsx") and not n.startswith(("~$", "."))
+
+
 def xlsx_files() -> list[str]:
-    names = [n for n in os.listdir(APP_DIR) if n.lower().endswith(".xlsx") and not n.startswith("~$")]
+    """取り込んだもの・書き出したもの・アプリのフォルダに直接置いたもの。名前は「フォルダ/ファイル名」"""
+    names: list[str] = []
+    for sub in (IMPORT_SUB, EXPORT_SUB, ""):
+        try:
+            found = os.listdir(os.path.join(APP_DIR, sub))
+        except OSError:
+            continue
+        names += [f"{sub}/{n}" if sub else n for n in found if is_xlsx(n) and os.path.isfile(os.path.join(APP_DIR, sub, n))]
     return sorted(names, key=lambda n: os.path.getmtime(os.path.join(APP_DIR, n)), reverse=True)
+
+
+def free_path(folder: str, name: str) -> str:
+    """同じ名前があれば「名前 (2).xlsx」のようにずらす"""
+    path = os.path.join(folder, name)
+    i = 2
+    while os.path.exists(path):
+        path = os.path.join(folder, f"{name[:-5]} ({i}).xlsx")
+        i += 1
+    return path
+
+
+def organize_excel() -> None:
+    """アプリのフォルダに直接ある Excel を、取り込んだもの／書き出したもの／前のもの のフォルダへ移す"""
+    for d in (IMPORT_DIR, EXPORT_DIR):
+        os.makedirs(d, exist_ok=True)
+    moved: dict[str, str] = {}
+    for n in os.listdir(APP_DIR):
+        if not is_xlsx(n) or not os.path.isfile(os.path.join(APP_DIR, n)):
+            continue
+        if EXPORT_SUFFIX in n:
+            folder, sub = EXPORT_DIR, EXPORT_SUB
+        elif "_前のもの_" in n:
+            folder, sub = OLD_DIR, f"{IMPORT_SUB}/{OLD_SUB}"
+        else:
+            folder, sub = IMPORT_DIR, IMPORT_SUB
+        os.makedirs(folder, exist_ok=True)
+        dst = free_path(folder, n)
+        try:
+            os.replace(os.path.join(APP_DIR, n), dst)
+        except OSError:
+            continue  # Excel で開いたままなどで動かせないときは、そのまま使う
+        moved[n] = f"{sub}/{os.path.basename(dst)}"
+    if moved:
+        print(f"Excel {len(moved)} 個をフォルダに分けました。")
+        for key in ("source",):
+            if progress.get(key) in moved:
+                progress[key] = moved[progress[key]]
+        ex = progress.get("excel")
+        if isinstance(ex, dict) and ex.get("name") in moved:
+            ex["name"] = moved[ex["name"]]
+        save_progress(progress)
 
 
 def video_files() -> list[str]:
@@ -158,7 +218,7 @@ def open_folder(path: str) -> None:
 
 
 def safe_name(name: str) -> str | None:
-    """このフォルダの中の .xlsx のファイル名だけを受け付ける"""
+    """ファイル名（フォルダを含まない .xlsx）だけを受け付ける"""
     base = os.path.basename(name.replace("\\", "/"))
     if base != name or not base.lower().endswith(".xlsx") or base.startswith("."):
         return None
@@ -171,7 +231,7 @@ def current_source() -> str | None:
     if src in files:
         return src
     # 書き出したファイル以外で、一番新しいもの
-    plain = [n for n in files if EXPORT_SUFFIX not in n]
+    plain = [n for n in files if EXPORT_SUFFIX not in os.path.basename(n)]
     return (plain or files or [None])[0]
 
 
@@ -339,7 +399,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/localvideo":
                 self.post_localvideo()
             elif path == "/api/openfolder":
-                open_folder(VIDEO_DIR)
+                which = str(self.read_json().get("which", "videos"))
+                open_folder({"import": IMPORT_DIR, "export": EXPORT_DIR}.get(which, VIDEO_DIR))
                 self.send_json({"ok": True})
             else:
                 self.send_error(HTTPStatus.NOT_FOUND)
@@ -388,8 +449,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(state())
 
     def post_source(self) -> None:
-        name = safe_name(str(self.read_json().get("name", "")))
-        if not name or name not in xlsx_files():
+        name = str(self.read_json().get("name", ""))
+        if name not in xlsx_files():
             raise ValueError("そのファイルはありません")
         with lock:
             progress["source"] = name
@@ -402,6 +463,7 @@ class Handler(BaseHTTPRequestHandler):
         if not name:
             raise ValueError("Excel ファイル（.xlsx）を選んでください")
         body = self.read_body(MAX_UPLOAD)
+        os.makedirs(IMPORT_DIR, exist_ok=True)
         tmp = os.path.join(APP_DIR, ".upload.tmp")
         with open(tmp, "wb") as f:
             f.write(body)
@@ -410,12 +472,13 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             os.remove(tmp)
             raise
-        dst = os.path.join(APP_DIR, name)
+        dst = os.path.join(IMPORT_DIR, name)
         if os.path.exists(dst):
-            # 同じ名前があれば、前のものは残しておく
-            stem = name[:-5]
-            os.replace(dst, os.path.join(APP_DIR, f"{stem}_前のもの_{time.strftime('%Y%m%d-%H%M%S')}.xlsx"))
+            # 同じ名前があれば、前のものは「前のもの」フォルダに残しておく
+            os.makedirs(OLD_DIR, exist_ok=True)
+            os.replace(dst, os.path.join(OLD_DIR, f"{name[:-5]}_前のもの_{time.strftime('%Y%m%d-%H%M%S')}.xlsx"))
         os.replace(tmp, dst)
+        name = f"{IMPORT_SUB}/{name}"
         with lock:
             cache.pop(name, None)
             progress["source"] = name
@@ -430,11 +493,12 @@ class Handler(BaseHTTPRequestHandler):
             data = songs_of(src)
             path = os.path.join(APP_DIR, src)
             edits, counts, links = songs.export_edits(path, data["songs"], progress["ends"], progress["starts"])
-            stem = src[:-5]
+            stem = os.path.basename(src)[:-5]
             if stem.endswith(EXPORT_SUFFIX):
                 stem = stem[: -len(EXPORT_SUFFIX)]
             out_name = f"{stem}{EXPORT_SUFFIX}.xlsx"
-            out_path = os.path.join(APP_DIR, out_name)
+            os.makedirs(EXPORT_DIR, exist_ok=True)
+            out_path = os.path.join(EXPORT_DIR, out_name)
             tmp = out_path + ".tmp"
             xlsxio.write_cells(path, tmp, edits, links)
             try:
@@ -444,7 +508,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError(f"「{out_name}」を Excel で開いたままだと書き出せません。閉じてからもう一度押してください")
             songs.mark_exported(progress)
             save_progress(progress)
-        self.send_json({"ok": True, "file": out_name, "folder": APP_DIR, "counts": counts})
+        self.send_json({"ok": True, "file": out_name, "folder": EXPORT_DIR, "counts": counts})
 
 
 def main() -> None:
@@ -462,6 +526,8 @@ def main() -> None:
         print("使えるポートがありませんでした。ほかで起動していないか確かめてください。")
         sys.exit(1)
     os.makedirs(VIDEO_DIR, exist_ok=True)
+    with lock:
+        organize_excel()
     url = f"http://127.0.0.1:{port}/"
     print(f"起動しました：{url}")
     print("終わるときは、この画面で Ctrl+C を押すか、画面を閉じてください。")
